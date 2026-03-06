@@ -44,14 +44,12 @@ export function activate(context: vscode.ExtensionContext) {
         });
         if (!title) return;
 
-        const content = await vscode.window.showInputBox({
-            prompt: 'Enter prompt content',
-            placeHolder: 'Any text to copy...'
-        });
-        if (content === undefined) return; // キャンセル時は undefined (空文字は許容)
-
-        await promptTreeDataProvider.addPrompt(title, content);
+        // タイトルのみで空のプロンプトを作成（本文は空文字）
+        const newPrompt = await promptTreeDataProvider.addPrompt(title, '');
         vscode.window.showInformationMessage(`Added prompt: "${title}"`);
+
+        // 作成したあとに即座にエディタで開かせる
+        vscode.commands.executeCommand('parrotPromptPad.openPrompt', newPrompt);
     });
 
     // プロンプト削除

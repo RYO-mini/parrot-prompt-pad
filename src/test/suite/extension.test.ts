@@ -24,9 +24,9 @@ suite('Extension Test Suite', () => {
 
         assert.ok(dataProvider, 'Internal dataProvider should be accessible');
 
-        // テスト用データを作成
+        // テスト用データを作成（本文入力スキップ機能に合わせて新規作成テストも兼ねる）
         const testTitle = 'Editable Test Prompt';
-        const dummyPrompt = await dataProvider.addPrompt(testTitle, 'Initial Content');
+        const dummyPrompt = await dataProvider.addPrompt(testTitle, '');
 
         // URIを構築して開く
         const safeTitle = dummyPrompt.title.replace(/[\/\\:\*\?"<>\|]/g, '_');
@@ -35,13 +35,13 @@ suite('Extension Test Suite', () => {
         const document = await vscode.workspace.openTextDocument(uri);
         const editor = await vscode.window.showTextDocument(document);
 
-        // 初期ロード状態では未保存(dirty)ではない
+        // 初期ロード状態では未保存(dirty)ではない、かつ内容は空文字である
         assert.strictEqual(document.isDirty, false, 'Document should be clean on first load');
-        assert.strictEqual(document.getText(), 'Initial Content', 'Content should match');
+        assert.strictEqual(document.getText(), '', 'Initial content should be empty');
 
         // エディタを通じて内容を編集する
         await editor.edit(editBuilder => {
-            editBuilder.insert(new vscode.Position(0, 15), '\nAppended Text!');
+            editBuilder.insert(new vscode.Position(0, 0), 'Appended Text!');
         });
 
         // 少し待機
@@ -62,6 +62,6 @@ suite('Extension Test Suite', () => {
 
         // 実際にData Provider側 (globalState相当) が更新されているか確認
         const updatedPrompt = dataProvider.getPrompts().find((p: any) => p.id === dummyPrompt.id);
-        assert.strictEqual(updatedPrompt.content, 'Initial Content\nAppended Text!', 'Service content should be updated');
+        assert.strictEqual(updatedPrompt.content, 'Appended Text!', 'Service content should be updated');
     });
 });
