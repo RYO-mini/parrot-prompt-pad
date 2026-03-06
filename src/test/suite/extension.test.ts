@@ -16,37 +16,52 @@ suite('Extension Test Suite', () => {
         assert.ok(ext?.isActive, 'Extension should be activated');
     });
 
-    test('プロンプトがVirtual Documentとして開かれ、未保存扱いにならないこと', async () => {
-        const dummyPrompt = {
-            id: 'test-1',
-            title: 'Test Prompt Title',
-            content: 'This is test content',
-            tags: []
-        };
+    test('プロンプトが編集可能であり、保存するとデータが反映されること', async () => {
+        // 拡張機能APIから内部サービスを取得
+        const ext = vscode.extensions.getExtension<{ promptTreeDataProvider: any }>('ryotakomatsu.parrot-prompt-pad');
+        const api = await ext?.activate();
+        const dataProvider = api?.promptTreeDataProvider;
 
-        // 開く前のドキュメント数を記録
-        const initialDocCount = vscode.workspace.textDocuments.length;
+        assert.ok(dataProvider, 'Internal dataProvider should be accessible');
 
-        // コマンドを実行してプロンプトを開く
-        await vscode.commands.executeCommand('parrotPromptPad.openPrompt', dummyPrompt);
+        // テスト用データを作成
+        const testTitle = 'Editable Test Prompt';
+        const dummyPrompt = await dataProvider.addPrompt(testTitle, 'Initial Content');
 
-        // 少し待機（ドキュメントが開かれるまで）
-        await new Promise(resolve => setTimeout(resolve, 500));
+        // URIを構築して開く
+        const safeTitle = dummyPrompt.title.replace(/[\/\\:\*\?"<>\|]/g, '_');
+        const uri = vscode.Uri.from({ scheme: 'parrot-prompt', path: `/${dummyPrompt.id}_${safeTitle}.md` });
 
-        // ドキュメント数が増えていることを確認
-        const documents = vscode.workspace.textDocuments;
-        assert.ok(documents.length > initialDocCount, 'A new document should be opened');
+        const document = await vscode.workspace.openTextDocument(uri);
+        const editor = await vscode.window.showTextDocument(document);
 
-        // アクティブなエディタがVirtual Document（parrot-promptスキーム）であることを確認
-        const activeEditor = vscode.window.activeTextEditor;
-        assert.ok(activeEditor, 'There should be an active editor');
-        assert.strictEqual(activeEditor.document.uri.scheme, 'parrot-prompt', 'Document scheme should be parrot-prompt');
+        // 初期ロード状態では未保存(dirty)ではない
+        assert.strictEqual(document.isDirty, false, 'Document should be clean on first load');
+        assert.strictEqual(document.getText(), 'Initial Content', 'Content should match');
 
-        // 未保存（isDirty）ではないことを確認
-        assert.strictEqual(activeEditor.document.isDirty, false, 'Virtual document should not be marked as dirty/unsaved');
+        // エディタを通じて内容を編集する
+        await editor.edit(editBuilder => {
+            editBuilder.insert(new vscode.Position(0, 15), '\nAppended Text!');
+        });
 
-        // 文字列が正しく表示されているか確認
-        const text = activeEditor.document.getText();
-        assert.strictEqual(text, 'This is test content', 'Document content should match');
+        // 少し待機
+        await new Promise(resolve => setTimeout(resolve, 200));
+
+        // 編集後は未保存(dirty)になること
+        assert.strictEqual(document.isDirty, true, 'Document should be dirty after edit');
+
+        // 保存コマンドを発行
+        const success = await document.save();
+        assert.ok(success, 'Document save should succeed');
+
+        // 少し待機
+        await new Promise(resolve => setTimeout(resolve, 200));
+
+        // 保存後は未保存(dirty)ではなくなる
+        assert.strictEqual(document.isDirty, false, 'Document should be clean after save');
+
+        // 実際にData Provider側 (globalState相当) が更新されているか確認
+        const updatedPrompt = dataProvider.getPrompts().find((p: any) => p.id === dummyPrompt.id);
+        assert.strictEqual(updatedPrompt.content, 'Initial Content\nAppended Text!', 'Service content should be updated');
     });
 });

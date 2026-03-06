@@ -1,51 +1,28 @@
 import * as vscode from 'vscode';
 import { PromptTreeDataProvider, PromptTreeItem } from './PromptTreeDataProvider';
-import { PromptService, StorageProvider } from './PromptService';
+import { PromptFileSystemProvider } from './PromptFileSystemProvider';
 import { Prompt } from './types';
 
 export function activate(context: vscode.ExtensionContext) {
-    // VS CodeのglobalStateをStorageProviderとしてラップする
-    const vscodeStorage: StorageProvider = {
-        get: <T>(key: string): T | undefined => {
-            return context.globalState.get<T>(key);
-        },
-        update: async (key: string, value: any): Promise<void> => {
-            await context.globalState.update(key, value);
-        }
-    };
-
-    const promptService = new PromptService(vscodeStorage);
-    // 型エラー解消：正しく promptService を渡して初期化
-    const promptTreeDataProvider = new PromptTreeDataProvider(promptService);
+    const promptTreeDataProvider = new PromptTreeDataProvider(context);
 
     // ツリーデータプロバイダの登録
     vscode.window.registerTreeDataProvider('promptPadList', promptTreeDataProvider);
 
-    // 読み取り専用のドキュメントを提供するプロバイダを登録
+    // カスタムファイルシステムプロバイダの登録
     const scheme = 'parrot-prompt';
-    const promptContentProvider = new class implements vscode.TextDocumentContentProvider {
-        private _onDidChange = new vscode.EventEmitter<vscode.Uri>();
-        get onDidChange() { return this._onDidChange.event; }
+    const promptFileSystemProvider = new PromptFileSystemProvider(promptTreeDataProvider);
+    context.subscriptions.push(vscode.workspace.registerFileSystemProvider(scheme, promptFileSystemProvider, { isCaseSensitive: true }));
 
-        public update(uri: vscode.Uri) {
-            this._onDidChange.fire(uri);
-        }
-
-        provideTextDocumentContent(uri: vscode.Uri): string {
-            // URIのクエリパラメータから内容を復元する
-            return decodeURIComponent(uri.query);
-        }
-    };
-    context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(scheme, promptContentProvider));
-
-    // プロンプトの内容を別タブで開く（読み取り専用のドキュメント）
+    // プロンプトの内容を別タブで開く
     let openDisposable = vscode.commands.registerCommand('parrotPromptPad.openPrompt', async (prompt: Prompt) => {
-        // タイトルをファイル名のように扱い、クエリにコンテンツを含める
-        const safeTitle = encodeURIComponent(prompt.title);
-        const uri = vscode.Uri.parse(`${scheme}:${safeTitle}.md?${encodeURIComponent(prompt.content)}`);
-
-        // 内容が更新されている可能性に備えてURIへの変更を通知
-        promptContentProvider.update(uri);
+        // ファイル名として安全な文字に変換
+        const safeTitle = prompt.title.replace(/[\/\\:\*\?"<>\|]/g, '_');
+        // URIをパースする（PromptFileSystemProvider内で利用する形式）
+        const uri = vscode.Uri.from({
+            scheme: scheme,
+            path: `/${prompt.id}_${safeTitle}.md`
+        });
 
         const document = await vscode.workspace.openTextDocument(uri);
         await vscode.window.showTextDocument(document, { preview: true });
@@ -93,6 +70,11 @@ export function activate(context: vscode.ExtensionContext) {
     });
 
     context.subscriptions.push(openDisposable, copyDisposable, addDisposable, deleteDisposable);
+
+    // テストから内部APIにアクセスできるように DataProvider を返す
+    return {
+        promptTreeDataProvider
+    };
 }
 
 export function deactivate() {}
