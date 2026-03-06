@@ -1,6 +1,7 @@
 {
   "name": "parrot-prompt-pad",
   "displayName": "Parrot Prompt Pad",
+  "publisher": "ryotakomatsu",
   "description": "Save AI prompts and quickly copy them to the clipboard.",
   "version": "0.0.1",
   "engines": {
@@ -77,11 +78,17 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "test:ui": "tsc -p ./ && node ./out/test/runTest.js"
   },
   "devDependencies": {
-    "@types/vscode": "^1.80.0",
+    "@types/glob": "^8.1.0",
+    "@types/mocha": "^10.0.10",
     "@types/node": "18.x",
+    "@types/vscode": "^1.80.0",
+    "@vscode/test-electron": "^2.5.2",
+    "glob": "^8.1.0",
+    "mocha": "^11.7.5",
     "typescript": "^5.1.3"
   }
 }

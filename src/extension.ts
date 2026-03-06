@@ -1,9 +1,22 @@
 import * as vscode from 'vscode';
 import { PromptTreeDataProvider, PromptTreeItem } from './PromptTreeDataProvider';
+import { PromptService, StorageProvider } from './PromptService';
 import { Prompt } from './types';
 
 export function activate(context: vscode.ExtensionContext) {
-    const promptTreeDataProvider = new PromptTreeDataProvider(context);
+    // VS CodeのglobalStateをStorageProviderとしてラップする
+    const vscodeStorage: StorageProvider = {
+        get: <T>(key: string): T | undefined => {
+            return context.globalState.get<T>(key);
+        },
+        update: async (key: string, value: any): Promise<void> => {
+            await context.globalState.update(key, value);
+        }
+    };
+
+    const promptService = new PromptService(vscodeStorage);
+    // 型エラー解消：正しく promptService を渡して初期化
+    const promptTreeDataProvider = new PromptTreeDataProvider(promptService);
 
     // ツリーデータプロバイダの登録
     vscode.window.registerTreeDataProvider('promptPadList', promptTreeDataProvider);
