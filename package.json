@@ -1,0 +1,87 @@
+{
+  "name": "parrot-prompt-pad",
+  "displayName": "Parrot Prompt Pad",
+  "description": "Save AI prompts and quickly copy them to the clipboard.",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "parrotPromptPad",
+          "title": "Prompt Pad",
+          "icon": "$(note)"
+        }
+      ]
+    },
+    "views": {
+      "parrotPromptPad": [
+        {
+          "id": "promptPadList",
+          "name": "Prompts",
+          "icon": "$(note)"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "parrotPromptPad.openPrompt",
+        "title": "プロンプトを開く",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "parrotPromptPad.copyPrompt",
+        "title": "コピー",
+        "icon": "$(files)"
+      },
+      {
+        "command": "parrotPromptPad.addPrompt",
+        "title": "新規プロンプト",
+        "icon": "$(add)"
+      },
+      {
+        "command": "parrotPromptPad.deletePrompt",
+        "title": "削除",
+        "icon": "$(trash)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "parrotPromptPad.addPrompt",
+          "when": "view == promptPadList",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "parrotPromptPad.copyPrompt",
+          "when": "view == promptPadList && viewItem == promptItem",
+          "group": "inline"
+        },
+        {
+          "command": "parrotPromptPad.deletePrompt",
+          "when": "view == promptPadList && viewItem == promptItem",
+          "group": "inline"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.80.0",
+    "@types/node": "18.x",
+    "typescript": "^5.1.3"
+  }
+}
