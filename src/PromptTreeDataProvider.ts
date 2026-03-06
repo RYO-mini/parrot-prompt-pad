@@ -5,30 +5,51 @@ export class PromptTreeDataProvider implements vscode.TreeDataProvider<PromptTre
     private _onDidChangeTreeData: vscode.EventEmitter<PromptTreeItem | undefined | void> = new vscode.EventEmitter<PromptTreeItem | undefined | void>();
     readonly onDidChangeTreeData: vscode.Event<PromptTreeItem | undefined | void> = this._onDidChangeTreeData.event;
 
-    // ダミーデータ
-    private prompts: Prompt[] = [
-        {
-            id: '1',
-            title: 'コードレビューお願い',
-            content: '以下のコードをレビューしてください。\n\n```typescript\n\n```',
-            tags: ['review', 'typescript']
-        },
-        {
-            id: '2',
-            title: 'リファクタリング案',
-            content: 'このコードのより良い実装やリファクタリング案をいくつか提示してください。',
-            tags: ['refactor']
-        },
-        {
-            id: '3',
-            title: 'テストコード生成',
-            content: '以下のコンポーネントのJestによるユニットテストコードを出力してください。',
-            tags: ['test']
-        }
-    ];
+    private prompts: Prompt[] = [];
+    private readonly STORAGE_KEY = 'parrotPromptPad.prompts';
 
     constructor(private context: vscode.ExtensionContext) {
-        // 将来的に globalState から読み込む処理をここに追加します
+        this.loadPrompts();
+    }
+
+    private loadPrompts() {
+        // globalState からデータを読み込む
+        const storedPrompts = this.context.globalState.get<Prompt[]>(this.STORAGE_KEY);
+        if (storedPrompts && storedPrompts.length > 0) {
+            this.prompts = storedPrompts;
+        } else {
+            // 初回起動時のデフォルトデータ
+            this.prompts = [
+                {
+                    id: '1',
+                    title: 'Please review my code',
+                    content: '以下のコードをレビューしてください。\n\n```typescript\n\n```',
+                    tags: ['review', 'typescript']
+                }
+            ];
+            this.savePrompts();
+        }
+    }
+
+    private async savePrompts() {
+        await this.context.globalState.update(this.STORAGE_KEY, this.prompts);
+        this.refresh();
+    }
+
+    public async addPrompt(title: string, content: string, tags: string[] = []) {
+        const newPrompt: Prompt = {
+            id: Date.now().toString(),
+            title,
+            content,
+            tags
+        };
+        this.prompts.push(newPrompt);
+        await this.savePrompts();
+    }
+
+    public async deletePrompt(id: string) {
+        this.prompts = this.prompts.filter(p => p.id !== id);
+        await this.savePrompts();
     }
 
     refresh(): void {
@@ -61,7 +82,7 @@ export class PromptTreeItem extends vscode.TreeItem {
         // アイテムクリック時にプロンプトの内容を開くコマンド
         this.command = {
             command: 'parrotPromptPad.openPrompt',
-            title: 'プロンプトを開く',
+            title: 'Open Prompt',
             arguments: [this.prompt]
         };
 

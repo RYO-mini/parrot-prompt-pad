@@ -33,22 +33,22 @@
     "commands": [
       {
         "command": "parrotPromptPad.openPrompt",
-        "title": "プロンプトを開く",
+        "title": "Open Prompt",
         "icon": "$(preview)"
       },
       {
         "command": "parrotPromptPad.copyPrompt",
-        "title": "コピー",
+        "title": "Copy Content",
         "icon": "$(files)"
       },
       {
         "command": "parrotPromptPad.addPrompt",
-        "title": "新規プロンプト",
+        "title": "New Prompt",
         "icon": "$(add)"
       },
       {
         "command": "parrotPromptPad.deletePrompt",
-        "title": "削除",
+        "title": "Delete",
         "icon": "$(trash)"
       }
     ],

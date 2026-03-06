@@ -8,12 +8,33 @@ export function activate(context: vscode.ExtensionContext) {
     // ツリーデータプロバイダの登録
     vscode.window.registerTreeDataProvider('promptPadList', promptTreeDataProvider);
 
+    // 読み取り専用のドキュメントを提供するプロバイダを登録
+    const scheme = 'parrot-prompt';
+    const promptContentProvider = new class implements vscode.TextDocumentContentProvider {
+        private _onDidChange = new vscode.EventEmitter<vscode.Uri>();
+        get onDidChange() { return this._onDidChange.event; }
+
+        public update(uri: vscode.Uri) {
+            this._onDidChange.fire(uri);
+        }
+
+        provideTextDocumentContent(uri: vscode.Uri): string {
+            // URIのクエリパラメータから内容を復元する
+            return decodeURIComponent(uri.query);
+        }
+    };
+    context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(scheme, promptContentProvider));
+
     // プロンプトの内容を別タブで開く（読み取り専用のドキュメント）
     let openDisposable = vscode.commands.registerCommand('parrotPromptPad.openPrompt', async (prompt: Prompt) => {
-        const document = await vscode.workspace.openTextDocument({
-            content: prompt.content,
-            language: 'markdown'
-        });
+        // タイトルをファイル名のように扱い、クエリにコンテンツを含める
+        const safeTitle = encodeURIComponent(prompt.title);
+        const uri = vscode.Uri.parse(`${scheme}:${safeTitle}.md?${encodeURIComponent(prompt.content)}`);
+
+        // 内容が更新されている可能性に備えてURIへの変更を通知
+        promptContentProvider.update(uri);
+
+        const document = await vscode.workspace.openTextDocument(uri);
         await vscode.window.showTextDocument(document, { preview: true });
     });
 
@@ -21,18 +42,41 @@ export function activate(context: vscode.ExtensionContext) {
     let copyDisposable = vscode.commands.registerCommand('parrotPromptPad.copyPrompt', async (item: PromptTreeItem) => {
         if (item && item.prompt) {
             await vscode.env.clipboard.writeText(item.prompt.content);
-            vscode.window.showInformationMessage('プロンプトをクリップボードにコピーしました！');
+            vscode.window.showInformationMessage('Copied to clipboard!');
         }
     });
 
-    // 新規プロンプト作成（未実装、ダミー）
-    let addDisposable = vscode.commands.registerCommand('parrotPromptPad.addPrompt', () => {
-        vscode.window.showInformationMessage('新規プロンプト作成機能を呼び出しました（未実装）');
+    // 新規プロンプト作成
+    let addDisposable = vscode.commands.registerCommand('parrotPromptPad.addPrompt', async () => {
+        const title = await vscode.window.showInputBox({
+            prompt: 'Enter prompt title',
+            placeHolder: 'e.g. Code Review'
+        });
+        if (!title) return;
+
+        const content = await vscode.window.showInputBox({
+            prompt: 'Enter prompt content',
+            placeHolder: 'Any text to copy...'
+        });
+        if (content === undefined) return; // キャンセル時は undefined (空文字は許容)
+
+        await promptTreeDataProvider.addPrompt(title, content);
+        vscode.window.showInformationMessage(`Added prompt: "${title}"`);
     });
 
-    // プロンプト削除（未実装、ダミー）
-    let deleteDisposable = vscode.commands.registerCommand('parrotPromptPad.deletePrompt', (item: PromptTreeItem) => {
-        vscode.window.showInformationMessage(`プロンプト「${item?.prompt?.title}」の削除機能を呼び出しました（未実装）`);
+    // プロンプト削除
+    let deleteDisposable = vscode.commands.registerCommand('parrotPromptPad.deletePrompt', async (item: PromptTreeItem) => {
+        if (item && item.prompt) {
+            const answer = await vscode.window.showWarningMessage(
+                `Are you sure you want to delete "${item.prompt.title}"?`,
+                { modal: true },
+                'Yes'
+            );
+            if (answer === 'Yes') {
+                await promptTreeDataProvider.deletePrompt(item.prompt.id);
+                vscode.window.showInformationMessage(`Deleted prompt: "${item.prompt.title}"`);
+            }
+        }
     });
 
     context.subscriptions.push(openDisposable, copyDisposable, addDisposable, deleteDisposable);
