@@ -67,7 +67,24 @@ export function activate(context: vscode.ExtensionContext) {
         }
     });
 
-    context.subscriptions.push(openDisposable, copyDisposable, addDisposable, deleteDisposable);
+    // プロンプト名の変更
+    let renameDisposable = vscode.commands.registerCommand('parrotPromptPad.renamePrompt', async (item: PromptTreeItem) => {
+        if (!item || !item.prompt) return;
+
+        const newTitle = await vscode.window.showInputBox({
+            prompt: 'Enter new title',
+            value: item.prompt.title,
+            placeHolder: 'e.g. Code Review'
+        });
+
+        // 未入力、キャンセル、または変更がない場合はスキップ
+        if (newTitle && newTitle.trim() !== '' && newTitle !== item.prompt.title) {
+            await promptTreeDataProvider.updatePromptTitle(item.prompt.id, newTitle.trim());
+            vscode.window.showInformationMessage(`Renamed prompt to "${newTitle.trim()}"`);
+        }
+    });
+
+    context.subscriptions.push(openDisposable, copyDisposable, addDisposable, deleteDisposable, renameDisposable);
 
     // テストから内部APIにアクセスできるように DataProvider を返す
     return {

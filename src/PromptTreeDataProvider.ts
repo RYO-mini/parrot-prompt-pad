@@ -69,6 +69,14 @@ export class PromptTreeDataProvider implements vscode.TreeDataProvider<PromptTre
         }
     }
 
+    public async updatePromptTitle(id: string, newTitle: string) {
+        const prompt = this.prompts.find(p => p.id === id);
+        if (prompt) {
+            prompt.title = newTitle;
+            await this.savePrompts();
+        }
+    }
+
     refresh(): void {
         this._onDidChangeTreeData.fire();
     }

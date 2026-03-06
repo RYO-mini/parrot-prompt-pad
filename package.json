@@ -51,6 +51,11 @@
         "command": "parrotPromptPad.deletePrompt",
         "title": "Delete",
         "icon": "$(trash)"
+      },
+      {
+        "command": "parrotPromptPad.renamePrompt",
+        "title": "Rename",
+        "icon": "$(edit)"
       }
     ],
     "menus": {
@@ -71,6 +76,16 @@
           "command": "parrotPromptPad.deletePrompt",
           "when": "view == promptPadList && viewItem == promptItem",
           "group": "inline"
+        },
+        {
+          "command": "parrotPromptPad.renamePrompt",
+          "when": "view == promptPadList && viewItem == promptItem",
+          "group": "inline"
+        },
+        {
+          "command": "parrotPromptPad.renamePrompt",
+          "when": "view == promptPadList && viewItem == promptItem",
+          "group": "2_modification"
         }
       ]
     }

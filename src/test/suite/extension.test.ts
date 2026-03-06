@@ -63,5 +63,10 @@ suite('Extension Test Suite', () => {
         // 実際にData Provider側 (globalState相当) が更新されているか確認
         const updatedPrompt = dataProvider.getPrompts().find((p: any) => p.id === dummyPrompt.id);
         assert.strictEqual(updatedPrompt.content, 'Appended Text!', 'Service content should be updated');
+
+        // ==== 追加: タイトル変更(リネーム)の部分のテスト ====
+        await dataProvider.updatePromptTitle(dummyPrompt.id, 'Renamed Test Prompt');
+        const renamedPrompt = dataProvider.getPrompts().find((p: any) => p.id === dummyPrompt.id);
+        assert.strictEqual(renamedPrompt.title, 'Renamed Test Prompt', 'Service title should be successfully renamed');
     });
 });
